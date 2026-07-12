@@ -92,9 +92,10 @@ module.exports = async ({ github, context, core }, opts) => {
   // Pass/fail.
   const threshold = SEV_RANK[failOn] ?? 2
   const worst = selected.reduce((m, f) => Math.max(m, f.severity ?? 0), -1)
+  const atOrAbove = selected.filter((f) => (f.severity ?? 0) >= threshold).length
   if (failOn !== 'none' && worst >= threshold) {
     core.setFailed(
-      `LegacyLint: ${selected.length} finding(s) at or above '${failOn}' severity.`
+      `LegacyLint: ${atOrAbove} finding(s) at or above '${failOn}' severity (of ${selected.length} reported).`
     )
   } else {
     core.info(`LegacyLint: ${selected.length} finding(s) reported; not failing (fail-on=${failOn}).`)
