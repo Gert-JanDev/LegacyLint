@@ -1,0 +1,20 @@
+name: LegacyLint
+on:
+  pull_request:
+    paths: ['**/*.pas', '**/*.dpr', '**/*.inc']
+
+permissions:
+  contents: read
+  pull-requests: write   # needed to post the PR comment
+
+jobs:
+  legacylint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Gert-JanDev/LegacyLint@v1
+        with:
+          api-key: ${{ secrets.LEGACYLINT_API_KEY }}
+          project-key: my-delphi-app
+          # report-scope: changed-lines   # changed-lines (default) | all | new-vs-base
+          # fail-on: error                # error (default) | warning | none

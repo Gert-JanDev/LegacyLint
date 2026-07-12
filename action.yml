@@ -1,0 +1,87 @@
+name: 'LegacyLint Delphi Scan'
+description: 'Static analysis for Delphi/Pascal that annotates findings directly on your pull request.'
+author: 'LegacyLint'
+branding:
+  icon: 'check-circle'
+  color: 'purple'
+
+inputs:
+  api-key:
+    description: 'LegacyLint project API key. Store it as an encrypted secret and pass it here.'
+    required: true
+  project-key:
+    description: 'LegacyLint project key (from your project settings).'
+    required: true
+  path:
+    description: 'Path to scan.'
+    required: false
+    default: '.'
+  server-url:
+    description: 'LegacyLint API base URL.'
+    required: false
+    default: 'https://api.legacylint.com'
+  report-scope:
+    description: 'Which findings to report on the PR: changed-lines (default), all, or new-vs-base.'
+    required: false
+    default: 'changed-lines'
+  fail-on:
+    description: 'Fail the job when reported findings reach this severity or higher: error (default), warning, or none.'
+    required: false
+    default: 'error'
+  comment:
+    description: 'Post/update a single summary comment on the pull request (true/false).'
+    required: false
+    default: 'true'
+  annotate:
+    description: 'Emit inline annotations on the PR diff (true/false).'
+    required: false
+    default: 'true'
+  max-issues-per-file:
+    description: 'Cap issues reported per file.'
+    required: false
+    default: '200'
+  github-token:
+    description: 'Token used to post annotations and the PR comment.'
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Download LegacyLint CLI
+      shell: bash
+      run: |
+        set -euo pipefail
+        curl -fL -H "X-LegacyLint-Key: ${{ inputs.api-key }}" \
+          -o legacylint.zip "${{ inputs.server-url }}/api/downloads/cli/linux-x64"
+        unzip -o legacylint.zip
+        chmod +x legacylint
+
+    - name: Run LegacyLint scan
+      shell: bash
+      run: |
+        set -uo pipefail
+        # Don't abort on the CLI's non-zero exit (it returns 1 on error-severity findings);
+        # the reporter step owns pass/fail via the fail-on input.
+        ./legacylint scan "${{ inputs.path }}" \
+          --format json --output legacylint-report.json \
+          --max-issues-per-file "${{ inputs.max-issues-per-file }}" \
+          --server-url "${{ inputs.server-url }}" \
+          --project-key "${{ inputs.project-key }}" \
+          --api-key "${{ inputs.api-key }}" \
+          --commit-sha "${{ github.event.pull_request.head.sha || github.sha }}" || true
+        test -f legacylint-report.json || echo "[]" > legacylint-report.json
+
+    - name: Report findings
+      uses: actions/github-script@v7
+      with:
+        github-token: ${{ inputs.github-token }}
+        script: |
+          const report = require('${{ github.action_path }}/report.js')
+          await report({ github, context, core }, {
+            reportPath: 'legacylint-report.json',
+            scope: '${{ inputs.report-scope }}',
+            failOn: '${{ inputs.fail-on }}',
+            comment: '${{ inputs.comment }}' === 'true',
+            annotate: '${{ inputs.annotate }}' === 'true',
+          })
