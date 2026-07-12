@@ -1,0 +1,31 @@
+name: LegacyLint self-test
+
+# Dogfoods the LegacyLint Action on this repo: any PR that touches samples/**
+# runs the published action (Gert-JanDev/LegacyLint@v1) against a deliberately
+# messy Delphi unit and annotates the findings on the PR.
+#
+# Requires two repo settings (Settings → Secrets and variables → Actions):
+#   secret   LEGACYLINT_API_KEY      — a project API key from your dashboard
+#   variable LEGACYLINT_PROJECT_KEY  — the matching project key
+
+on:
+  pull_request:
+    paths:
+      - 'samples/**'
+      - '.github/workflows/legacylint-selftest.yml'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Gert-JanDev/LegacyLint@v1
+        with:
+          api-key: ${{ secrets.LEGACYLINT_API_KEY }}
+          project-key: ${{ vars.LEGACYLINT_PROJECT_KEY }}
+          report-scope: changed-lines
+          fail-on: error
