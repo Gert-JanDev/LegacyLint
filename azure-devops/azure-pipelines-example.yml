@@ -1,0 +1,58 @@
+# LegacyLint — Delphi static analysis with inline PR comments on Azure DevOps.
+#
+# Setup (one-time):
+#   1. Add a secret pipeline variable `LegacyLintApiKey` = your LegacyLint project API key.
+#   2. For Azure Repos: add this pipeline as a *Build Validation* branch policy on your target branch
+#      (the `pr:` trigger below only auto-runs for GitHub-hosted repos).
+#   3. Give the build permission to comment: Project Settings → Repositories → your repo → Security →
+#      "<Project> Build Service" → allow "Contribute to pull requests".
+#
+# The reporter uses the build's own OAuth token (System.AccessToken), mapped into the reporter step.
+
+pr:
+  branches:
+    include: ['main', 'master', 'develop']
+  paths:
+    include: ['**/*.pas', '**/*.dpr', '**/*.inc']
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  LEGACYLINT_SERVER: https://api.legacylint.com
+  LEGACYLINT_PROJECT_KEY: my-project-key   # ← your project key (from the dashboard URL)
+
+steps:
+  - checkout: self
+    persistCredentials: true
+
+  - script: |
+      set -euo pipefail
+      curl -fL -H "X-LegacyLint-Key: $(LegacyLintApiKey)" \
+        -o legacylint.zip "$(LEGACYLINT_SERVER)/api/downloads/cli/linux-x64"
+      unzip -o legacylint.zip
+      chmod +x legacylint
+    displayName: 'Install LegacyLint CLI'
+
+  - script: |
+      set -uo pipefail
+      # The CLI exits non-zero on error-severity findings; the reporter owns pass/fail, so don't abort here.
+      ./legacylint scan . \
+        --format json --output legacylint-report.json \
+        --server-url "$(LEGACYLINT_SERVER)" \
+        --project-key "$(LEGACYLINT_PROJECT_KEY)" \
+        --api-key "$(LegacyLintApiKey)" \
+        --commit-sha "$(System.PullRequest.SourceCommitId)" || true
+      test -f legacylint-report.json || echo "[]" > legacylint-report.json
+    displayName: 'Run LegacyLint scan'
+
+  - script: |
+      curl -fL -o legacylint-pr-comment.ps1 \
+        https://raw.githubusercontent.com/Gert-JanDev/LegacyLint/v1/azure-devops/legacylint-pr-comment.ps1
+    displayName: 'Fetch LegacyLint PR reporter'
+
+  - pwsh: |
+      ./legacylint-pr-comment.ps1 -Scope changed-files -FailOn error
+    displayName: 'Comment findings on the PR'
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
