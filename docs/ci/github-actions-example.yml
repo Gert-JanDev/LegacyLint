@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: Gert-JanDev/LegacyLint@v1
+      - uses: LegacyLint/LegacyLint@v1
         with:
           api-key: ${{ secrets.LEGACYLINT_API_KEY }}
           project-key: my-delphi-app

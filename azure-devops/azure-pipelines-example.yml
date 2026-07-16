@@ -48,7 +48,7 @@ steps:
 
   - script: |
       curl -fL -o legacylint-pr-comment.ps1 \
-        https://raw.githubusercontent.com/Gert-JanDev/LegacyLint/v1/azure-devops/legacylint-pr-comment.ps1
+        https://raw.githubusercontent.com/LegacyLint/LegacyLint/v1/azure-devops/legacylint-pr-comment.ps1
     displayName: 'Fetch LegacyLint PR reporter'
 
   - pwsh: |
